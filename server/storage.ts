@@ -1,38 +1,74 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import {
+  type Coupon,
+  type InsertCoupon,
+  type UpdateCouponRequest,
+  coupons,
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, desc, like, or } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  getCoupons(search?: string, archived?: boolean): Promise<Coupon[]>;
+  getCoupon(id: number): Promise<Coupon | undefined>;
+  createCoupon(coupon: InsertCoupon): Promise<Coupon>;
+  updateCoupon(id: number, coupon: UpdateCouponRequest): Promise<Coupon>;
+  deleteCoupon(id: number): Promise<void>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
+export class DatabaseStorage implements IStorage {
+  async getCoupons(search?: string, archived?: boolean): Promise<Coupon[]> {
+    const query = db.select().from(coupons);
 
-  constructor() {
-    this.users = new Map();
+    if (search) {
+      query.where(
+        or(
+          like(coupons.title, `%${search}%`),
+          like(coupons.store, `%${search}%`),
+          like(coupons.description, `%${search}%`)
+        )
+      );
+    }
+    
+    if (archived !== undefined) {
+      query.where(eq(coupons.isArchived, archived));
+    }
+
+    return await query.orderBy(desc(coupons.createdAt));
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getCoupon(id: number): Promise<Coupon | undefined> {
+    const [coupon] = await db
+      .select()
+      .from(coupons)
+      .where(eq(coupons.id, id));
+    return coupon;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async createCoupon(insertCoupon: InsertCoupon): Promise<Coupon> {
+    const [coupon] = await db
+      .insert(coupons)
+      .values(insertCoupon)
+      .returning();
+    return coupon;
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async updateCoupon(id: number, updateCoupon: UpdateCouponRequest): Promise<Coupon> {
+    const [updated] = await db
+      .update(coupons)
+      .set(updateCoupon)
+      .where(eq(coupons.id, id))
+      .returning();
+    
+    if (!updated) {
+      throw new Error("Coupon not found");
+    }
+    
+    return updated;
+  }
+
+  async deleteCoupon(id: number): Promise<void> {
+    await db.delete(coupons).where(eq(coupons.id, id));
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
