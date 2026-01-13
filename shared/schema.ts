@@ -41,3 +41,5 @@ export interface ParsedCouponResponse {
   expiryDate?: string; // ISO string
   category?: string;
 }
+
+export * from "./models/chat";
