@@ -20,7 +20,7 @@ export async function registerRoutes(
   registerImageRoutes(app);
 
   // === AI Parsing Endpoint ===
-  app.post(api.coupons.parse.path, async (req, res) => {
+  app.post(api.coupons.parse.path, upload.single('image'), async (req, res) => {
     try {
       const input = api.coupons.parse.input.parse(req.body);
       
@@ -29,33 +29,52 @@ export async function registerRoutes(
         baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
       });
 
-      let promptContent = "";
-      if (input.text) {
-        promptContent = `Extract coupon details from this text: "${input.text}"`;
-      } else if (input.imageUrl) {
-        promptContent = `Extract coupon details from this image URL: "${input.imageUrl}". If the image contains text, transcribe relevant coupon info.`;
-        // Note: For actual image analysis with URL, we'd need a model that supports image URL input or fetch it and send base64.
-        // Assuming gpt-4o or similar multimodal capability via Replit AI if supported, or falling back to text extraction logic.
-        // Replit AI integrations might not support image URL directly in all models, but let's assume text extraction for now or basic mock if complex.
-        // For this MVP, we will focus on text parsing if image analysis isn't fully ready in the simple integration path without file handling.
-      }
+      let messages: any[] = [
+        {
+          role: "system",
+          content: `You are a coupon parsing assistant. Extract the following fields from the input: title, code, description, discountAmount, store, expiryDate (ISO format YYYY-MM-DD), category. Return ONLY valid JSON.`
+        }
+      ];
 
-      if (!promptContent) {
-         return res.status(400).json({ message: "Text or Image URL required" });
+      if (req.file) {
+        const base64Image = req.file.buffer.toString('base64');
+        messages.push({
+          role: "user",
+          content: [
+            { type: "text", text: "Extract coupon details from this image." },
+            {
+              type: "image_url",
+              image_url: {
+                url: `data:${req.file.mimetype};base64,${base64Image}`,
+              },
+            },
+          ],
+        });
+      } else if (input.text) {
+        messages.push({
+          role: "user",
+          content: `Extract coupon details from this text: "${input.text}"`
+        });
+      } else if (input.imageUrl) {
+        messages.push({
+          role: "user",
+          content: [
+            { type: "text", text: "Extract coupon details from this image URL." },
+            {
+              type: "image_url",
+              image_url: {
+                url: input.imageUrl,
+              },
+            },
+          ],
+        });
+      } else {
+        return res.status(400).json({ message: "Text, Image File, or Image URL required" });
       }
 
       const response = await openai.chat.completions.create({
-        model: "gpt-5.1", // Using latest available model
-        messages: [
-          {
-            role: "system",
-            content: `You are a coupon parsing assistant. Extract the following fields from the input: title, code, description, discountAmount, store, expiryDate (ISO format YYYY-MM-DD), category. Return ONLY valid JSON.`
-          },
-          {
-            role: "user",
-            content: promptContent
-          }
-        ],
+        model: "gpt-4o", // Using multimodal model for image support
+        messages: messages,
         response_format: { type: "json_object" }
       });
 

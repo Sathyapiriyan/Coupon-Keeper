@@ -1,13 +1,12 @@
 import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "react-framer-motion";
 import { X, Sparkles, Loader2, Image as ImageIcon, Type, UploadCloud, Scissors } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertCouponSchema } from "@shared/schema";
 import { z } from "zod";
-import { useCreateCoupon, useParseCoupon, useUploadImage } from "@/hooks/use-coupons";
+import { useCreateCoupon, useParseCoupon } from "@/hooks/use-coupons";
 import { useToast } from "@/hooks/use-toast";
-import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@shared/routes";
 
 type FormSchema = z.infer<typeof insertCouponSchema>;
@@ -21,11 +20,12 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
   const [activeTab, setActiveTab] = useState<"manual" | "ai">("ai");
   const [parsing, setParsing] = useState(false);
   const [parseText, setParseText] = useState("");
+  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
   
   const { toast } = useToast();
   const createCoupon = useCreateCoupon();
   const parseCoupon = useParseCoupon();
-  // const uploadImage = useUploadImage(); // Assuming this is implemented, but commenting out for now to ensure reliability
 
   const form = useForm<FormSchema>({
     resolver: zodResolver(insertCouponSchema),
@@ -39,14 +39,38 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
     },
   });
 
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setSelectedImage(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const handleParse = async () => {
-    if (!parseText.trim()) return;
+    if (!parseText.trim() && !selectedImage) return;
     
     setParsing(true);
     try {
-      const result = await parseCoupon.mutateAsync({ text: parseText });
+      const formData = new FormData();
+      if (selectedImage) {
+        formData.append("image", selectedImage);
+      } else {
+        formData.append("text", parseText);
+      }
+
+      const response = await fetch(api.coupons.parse.path, {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) throw new Error("Parse failed");
+      const result = await response.json();
       
-      // Populate form with AI results
       form.setValue("title", result.title || "");
       form.setValue("code", result.code || "");
       form.setValue("description", result.description || "");
@@ -56,18 +80,18 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
       
       if (result.expiryDate) {
         // @ts-expect-error - handling date conversion
-        form.setValue("expiryDate", result.expiryDate); // Backend sends string, input type=date handles it or we parse
+        form.setValue("expiryDate", result.expiryDate);
       }
 
       toast({
         title: "Magic! ✨",
         description: "Coupon details extracted successfully. Please review.",
       });
-      setActiveTab("manual"); // Switch to manual to review/save
+      setActiveTab("manual");
     } catch (error) {
       toast({
         title: "Parsing failed",
-        description: "Could not extract details. Please enter manually.",
+        description: "Could not extract details. Please try again or enter manually.",
         variant: "destructive",
       });
     } finally {
@@ -84,6 +108,8 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
       });
       form.reset();
       setParseText("");
+      setSelectedImage(null);
+      setImagePreview(null);
       onClose();
     } catch (error) {
       toast({
@@ -94,11 +120,12 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
     }
   };
 
-  // Reset form when modal opens
   useEffect(() => {
     if (isOpen) {
       form.reset();
       setParseText("");
+      setSelectedImage(null);
+      setImagePreview(null);
       setActiveTab("ai");
     }
   }, [isOpen, form]);
@@ -108,7 +135,6 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
   return (
     <AnimatePresence>
       <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
-        {/* Backdrop */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -117,7 +143,6 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
           className="absolute inset-0 bg-black/60 backdrop-blur-sm"
         />
 
-        {/* Modal Content */}
         <motion.div
           initial={{ y: "100%" }}
           animate={{ y: 0 }}
@@ -125,7 +150,6 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
           transition={{ type: "spring", damping: 25, stiffness: 300 }}
           className="relative w-full max-w-lg bg-background rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
         >
-          {/* Header */}
           <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-secondary/30">
             <h2 className="text-xl font-display font-bold">Add Coupon</h2>
             <button
@@ -136,7 +160,6 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
             </button>
           </div>
 
-          {/* Tabs */}
           <div className="flex p-2 gap-2 bg-secondary/20">
             <button
               onClick={() => setActiveTab("ai")}
@@ -162,7 +185,6 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
             </button>
           </div>
 
-          {/* Scrollable Content */}
           <div className="flex-1 overflow-y-auto p-6">
             {activeTab === "ai" ? (
               <div className="space-y-6">
@@ -172,7 +194,7 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
                   </div>
                   <h3 className="text-lg font-bold">Smart Import</h3>
                   <p className="text-sm text-muted-foreground">
-                    Paste the coupon text, email content, or description. AI will extract the details automatically.
+                    Paste text or upload an image. AI will extract the details automatically.
                   </p>
                 </div>
 
@@ -180,23 +202,46 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
                   <textarea
                     value={parseText}
                     onChange={(e) => setParseText(e.target.value)}
-                    placeholder="Example: 20% off at Nike with code RUN2024. Expires next Friday."
-                    className="w-full h-40 p-4 rounded-xl border-2 border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all resize-none"
+                    placeholder="Paste coupon text or email content here..."
+                    className="w-full h-32 p-4 rounded-xl border-2 border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all resize-none"
                   />
                   <div className="absolute bottom-3 right-3 text-xs text-muted-foreground bg-background/80 px-2 py-1 rounded-md backdrop-blur-sm">
                     {parseText.length}/500
                   </div>
                 </div>
 
-                {/* Future image upload feature placeholder - visually present but disabled for now or simple */}
-                {/* <div className="border-2 border-dashed border-border rounded-xl p-6 text-center hover:bg-secondary/50 transition-colors cursor-pointer opacity-50">
-                  <UploadCloud className="w-8 h-8 mx-auto text-muted-foreground mb-2" />
-                  <p className="text-sm font-medium">Upload Screenshot (Coming Soon)</p>
-                </div> */}
+                <div className="relative">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageChange}
+                    className="hidden"
+                    id="coupon-image-upload"
+                  />
+                  <label
+                    htmlFor="coupon-image-upload"
+                    className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-border rounded-xl cursor-pointer hover:bg-secondary/50 transition-all overflow-hidden"
+                  >
+                    {imagePreview ? (
+                      <div className="relative w-full h-full">
+                        <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
+                        <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
+                          <p className="text-white text-xs font-bold">Change Image</p>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <UploadCloud className="w-8 h-8 text-muted-foreground mb-2" />
+                        <p className="text-sm font-medium">Upload Coupon Image</p>
+                        <p className="text-xs text-muted-foreground">Screenshots or photos</p>
+                      </>
+                    )}
+                  </label>
+                </div>
 
                 <button
                   onClick={handleParse}
-                  disabled={!parseText.trim() || parsing}
+                  disabled={(!parseText.trim() && !selectedImage) || parsing}
                   className="w-full py-3 rounded-xl font-bold bg-primary text-primary-foreground shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
                 >
                   {parsing ? (
@@ -269,14 +314,12 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
                   />
                 </div>
                 
-                {/* Note: In a real app, use a proper date picker component */}
                 <div className="space-y-1.5">
                   <label className="text-sm font-semibold ml-1">Expiry Date</label>
                   <input
                     type="date"
                     {...form.register("expiryDate", { 
                         valueAsDate: true,
-                        // Fix for parsing ISO string back to date object for input
                         setValueAs: (v) => v ? new Date(v) : undefined
                     })}
                     className="w-full px-4 py-2.5 rounded-xl bg-secondary/30 border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
@@ -286,7 +329,6 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
             )}
           </div>
 
-          {/* Footer Actions (only for manual tab) */}
           {activeTab === "manual" && (
             <div className="p-4 border-t border-border bg-secondary/30">
               <button
