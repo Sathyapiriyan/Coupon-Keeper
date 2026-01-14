@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Sparkles, Loader2, Image as ImageIcon, Type, UploadCloud } from "lucide-react";
+import { X, Sparkles, Loader2, Image as ImageIcon, Type, UploadCloud, Scissors } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertCouponSchema } from "@shared/schema";
