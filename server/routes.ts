@@ -106,11 +106,15 @@ export async function registerRoutes(
 
   app.post(api.coupons.create.path, async (req, res) => {
     try {
-      const input = api.coupons.create.input.parse(req.body);
-      
-      // If rawText is provided but other fields are missing, try to parse (server-side fallback)
-      // Ideally frontend calls /parse first, but we can do it here too if needed.
-      // For now, assume frontend handles parsing and sends structured data.
+      // Pre-process date if it's a string from the client
+      const body = { ...req.body };
+      if (typeof body.expiryDate === 'string' && body.expiryDate) {
+        body.expiryDate = new Date(body.expiryDate);
+      } else if (body.expiryDate === '') {
+        body.expiryDate = null;
+      }
+
+      const input = api.coupons.create.input.parse(body);
       
       const coupon = await storage.createCoupon(input);
       res.status(201).json(coupon);
@@ -121,13 +125,22 @@ export async function registerRoutes(
           field: err.errors[0].path.join('.'),
         });
       }
-      throw err;
+      console.error("Coupon Creation Error:", err);
+      res.status(500).json({ message: "Internal server error" });
     }
   });
 
   app.put(api.coupons.update.path, async (req, res) => {
     try {
-      const input = api.coupons.update.input.parse(req.body);
+      // Pre-process date if it's a string from the client
+      const body = { ...req.body };
+      if (typeof body.expiryDate === 'string' && body.expiryDate) {
+        body.expiryDate = new Date(body.expiryDate);
+      } else if (body.expiryDate === '') {
+        body.expiryDate = null;
+      }
+
+      const input = api.coupons.update.input.parse(body);
       const coupon = await storage.updateCoupon(Number(req.params.id), input);
       res.json(coupon);
     } catch (err) {
@@ -140,7 +153,8 @@ export async function registerRoutes(
       if (err instanceof Error && err.message === "Coupon not found") {
         return res.status(404).json({ message: "Coupon not found" });
       }
-      throw err;
+      console.error("Coupon Update Error:", err);
+      res.status(500).json({ message: "Internal server error" });
     }
   });
 

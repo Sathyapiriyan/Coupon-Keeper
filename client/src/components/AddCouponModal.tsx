@@ -319,8 +319,7 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
                   <input
                     type="date"
                     {...form.register("expiryDate", { 
-                        valueAsDate: true,
-                        setValueAs: (v) => v ? new Date(v) : undefined
+                        setValueAs: (v) => v ? v : undefined
                     })}
                     className="w-full px-4 py-2.5 rounded-xl bg-secondary/30 border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
                   />
