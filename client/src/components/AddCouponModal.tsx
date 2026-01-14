@@ -79,7 +79,6 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
       form.setValue("category", result.category || "");
       
       if (result.expiryDate) {
-        // @ts-expect-error - handling date conversion
         form.setValue("expiryDate", result.expiryDate);
       }
 
