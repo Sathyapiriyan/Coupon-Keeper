@@ -12,14 +12,14 @@ interface FilterDropdownProps {
 
 export interface FilterState {
   stores: string[];
-  expiryRange: "all" | "7days" | "month" | "3months";
+  expiryRange: "all" | "active" | "7days" | "month" | "3months";
 }
 
 export function FilterDropdown({ onFilterChange, availableStores }: FilterDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [filters, setFilters] = useState<FilterState>({
     stores: [],
-    expiryRange: "all",
+    expiryRange: "active",
   });
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -52,13 +52,13 @@ export function FilterDropdown({ onFilterChange, availableStores }: FilterDropdo
   };
 
   const handleClear = () => {
-    const cleared = { stores: [], expiryRange: "all" as const };
+    const cleared = { stores: [], expiryRange: "active" as const };
     setFilters(cleared);
     onFilterChange(cleared);
     setIsOpen(false);
   };
 
-  const activeCount = filters.stores.length + (filters.expiryRange !== "all" ? 1 : 0);
+  const activeCount = filters.stores.length + (filters.expiryRange !== "active" ? 1 : 0);
 
   return (
     <div className="relative" ref={dropdownRef}>
@@ -125,7 +125,8 @@ export function FilterDropdown({ onFilterChange, availableStores }: FilterDropdo
                 <h3 className="text-sm font-bold text-foreground">Expiry Date</h3>
                 <div className="grid grid-cols-1 gap-1">
                   {[
-                    { id: "all", label: "All" },
+                    { id: "all", label: "Show All" },
+                    { id: "active", label: "Hide Expired" },
                     { id: "7days", label: "Expiring Soon (7 days)" },
                     { id: "month", label: "This Month" },
                     { id: "3months", label: "Next 3 Months" },

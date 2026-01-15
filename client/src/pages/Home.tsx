@@ -12,7 +12,7 @@ export default function Home() {
   const [search, setSearch] = useState("");
   const [activeFilters, setActiveFilters] = useState<FilterState>({
     stores: [],
-    expiryRange: "all",
+    expiryRange: "active",
   });
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingCouponId, setEditingCouponId] = useState<number | null>(null);
@@ -43,13 +43,16 @@ export default function Home() {
 
       // Expiry filter
       if (activeFilters.expiryRange !== "all") {
-        if (!coupon.expiryDate) return false;
+        if (!coupon.expiryDate) return activeFilters.expiryRange === "active"; // Keep coupons without expiry in "active" view
         
         const expiry = new Date(coupon.expiryDate);
         const now = new Date();
+        now.setHours(0, 0, 0, 0); // Reset time for date comparison
         const diffDays = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
         
-        if (activeFilters.expiryRange === "7days") {
+        if (activeFilters.expiryRange === "active") {
+          if (diffDays < 0) return false;
+        } else if (activeFilters.expiryRange === "7days") {
           if (diffDays < 0 || diffDays > 7) return false;
         } else if (activeFilters.expiryRange === "month") {
           const nextMonth = new Date();
@@ -134,12 +137,12 @@ export default function Home() {
             <p className="text-muted-foreground max-w-xs mx-auto mb-8">
               Try adjusting your search or filters to find what you're looking for.
             </p>
-            {(search || activeFilters.stores.length > 0 || activeFilters.expiryRange !== "all") ? (
+            {(search || activeFilters.stores.length > 0 || activeFilters.expiryRange !== "active") ? (
               <Button 
                 variant="outline" 
                 onClick={() => {
                   setSearch("");
-                  setActiveFilters({ stores: [], expiryRange: "all" });
+                  setActiveFilters({ stores: [], expiryRange: "active" });
                 }}
               >
                 Clear all filters
