@@ -33,7 +33,7 @@ export default function Home() {
   const filteredCoupons = useMemo(() => {
     if (!coupons) return [];
     
-    return coupons.filter(coupon => {
+    const filtered = coupons.filter(coupon => {
       // Store filter
       if (activeFilters.stores.length > 0) {
         if (!coupon.store || !activeFilters.stores.includes(coupon.store)) {
@@ -66,6 +66,16 @@ export default function Home() {
       }
 
       return true;
+    });
+
+    // Sort by expiry date ascending (nearest first)
+    // Coupons with no expiry date go to the end
+    return [...filtered].sort((a, b) => {
+      if (!a.expiryDate && !b.expiryDate) return 0;
+      if (!a.expiryDate) return 1;
+      if (!b.expiryDate) return -1;
+      
+      return new Date(a.expiryDate).getTime() - new Date(b.expiryDate).getTime();
     });
   }, [coupons, activeFilters]);
 
