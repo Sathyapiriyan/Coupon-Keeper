@@ -100,18 +100,32 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
   };
 
   const onSubmit = async (data: FormSchema) => {
+    console.log("Submitting form data:", data);
     try {
-      await createCoupon.mutateAsync(data);
+      const payload = {
+        ...data,
+        expiryDate: data.expiryDate || null,
+      };
+      await createCoupon.mutateAsync(payload);
       toast({
         title: "Coupon Saved",
         description: "Your new coupon has been added to the wallet.",
       });
-      form.reset();
+      form.reset({
+        title: "",
+        code: "",
+        description: "",
+        discountAmount: "",
+        store: "",
+        category: "",
+        expiryDate: undefined,
+      });
       setParseText("");
       setSelectedImage(null);
       setImagePreview(null);
       onClose();
     } catch (error) {
+      console.error("Submission error:", error);
       toast({
         title: "Error",
         description: "Failed to save coupon. Please try again.",
@@ -193,7 +207,7 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-6">
+          <div className="flex-1 overflow-y-auto p-6" key={activeTab}>
             {activeTab === "ai" ? (
               <div className="space-y-6">
                 <div className="text-center space-y-2">
@@ -266,7 +280,14 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
                 </button>
               </div>
             ) : (
-              <form id="coupon-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <form 
+                id="coupon-form" 
+                onSubmit={(e) => {
+                  console.log("Form submit event triggered");
+                  form.handleSubmit(onSubmit)(e);
+                }} 
+                className="space-y-4"
+              >
                 <div className="space-y-1.5">
                   <label className="text-sm font-semibold ml-1">Title *</label>
                   <input
