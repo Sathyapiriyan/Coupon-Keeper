@@ -19,9 +19,7 @@ export default function Home() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingCouponId, setEditingCouponId] = useState<number | null>(null);
 
-  const { data: coupons, isLoading, isError } = useCoupons({ 
-    search: search || undefined,
-  });
+  const { data: coupons, isLoading, isError } = useCoupons();
 
   const availableStores = useMemo(() => {
     if (!coupons) return [];
@@ -35,7 +33,23 @@ export default function Home() {
   const filteredCoupons = useMemo(() => {
     if (!coupons) return [];
     
+    const searchTerm = search.toLowerCase().trim();
+    
     const filtered = coupons.filter(coupon => {
+      // Search filter - match against all attributes
+      if (searchTerm) {
+        const matchesSearch = [
+          coupon.title,
+          coupon.store,
+          coupon.code,
+          coupon.description,
+          coupon.category,
+          coupon.discountAmount
+        ].some(attr => attr?.toLowerCase().includes(searchTerm));
+        
+        if (!matchesSearch) return false;
+      }
+
       // Store filter
       if (activeFilters.stores.length > 0) {
         if (!coupon.store || !activeFilters.stores.includes(coupon.store)) {
@@ -79,7 +93,7 @@ export default function Home() {
       
       return new Date(a.expiryDate).getTime() - new Date(b.expiryDate).getTime();
     });
-  }, [coupons, activeFilters]);
+  }, [coupons, activeFilters, search]);
 
   const deleteCoupon = useDeleteCoupon();
 
