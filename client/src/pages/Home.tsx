@@ -1,15 +1,17 @@
 import { useState, useMemo } from "react";
 import { useCoupons, useDeleteCoupon } from "@/hooks/use-coupons";
 import { CouponCard } from "@/components/CouponCard";
+import { CouponListItem } from "@/components/CouponListItem";
 import { AddCouponModal } from "@/components/AddCouponModal";
 import { EditCouponModal } from "@/components/EditCouponModal";
 import { FilterDropdown, type FilterState } from "@/components/FilterDropdown";
-import { Plus, Search, Tag, Loader2 } from "lucide-react";
+import { Plus, Search, Tag, Loader2, LayoutGrid, List } from "lucide-react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 
 export default function Home() {
   const [search, setSearch] = useState("");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [activeFilters, setActiveFilters] = useState<FilterState>({
     stores: [],
     expiryRange: "active",
@@ -123,6 +125,24 @@ export default function Home() {
               onFilterChange={setActiveFilters}
               availableStores={availableStores}
             />
+            <div className="flex bg-secondary/50 rounded-xl p-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                className={`h-9 w-9 rounded-lg transition-all ${viewMode === 'grid' ? 'bg-background shadow-sm text-primary' : 'text-muted-foreground'}`}
+                onClick={() => setViewMode("grid")}
+              >
+                <LayoutGrid className="w-4 h-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className={`h-9 w-9 rounded-lg transition-all ${viewMode === 'list' ? 'bg-background shadow-sm text-primary' : 'text-muted-foreground'}`}
+                onClick={() => setViewMode("list")}
+              >
+                <List className="w-4 h-4" />
+              </Button>
+            </div>
           </div>
         </div>
       </header>
@@ -167,15 +187,24 @@ export default function Home() {
             )}
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className={viewMode === "grid" ? "grid gap-4 sm:grid-cols-2" : "flex flex-col gap-3"}>
             {filteredCoupons?.map((coupon, index) => (
-              <CouponCard
-                key={coupon.id}
-                coupon={coupon}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-                index={index}
-              />
+              viewMode === "grid" ? (
+                <CouponCard
+                  key={coupon.id}
+                  coupon={coupon}
+                  onEdit={handleEdit}
+                  onDelete={handleDelete}
+                  index={index}
+                />
+              ) : (
+                <CouponListItem
+                  key={coupon.id}
+                  coupon={coupon}
+                  onEdit={handleEdit}
+                  onDelete={handleDelete}
+                />
+              )
             ))}
           </div>
         )}
