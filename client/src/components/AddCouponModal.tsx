@@ -122,13 +122,21 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
 
   useEffect(() => {
     if (isOpen) {
-      form.reset();
+      form.reset({
+        title: "",
+        code: "",
+        description: "",
+        discountAmount: "",
+        store: "",
+        category: "",
+        expiryDate: undefined,
+      });
       setParseText("");
       setSelectedImage(null);
       setImagePreview(null);
       setActiveTab("ai");
     }
-  }, [isOpen, form]);
+  }, [isOpen]); // Removed form from dependencies to avoid loop, reset inside manually
 
   if (!isOpen) return null;
 
