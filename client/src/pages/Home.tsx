@@ -1,24 +1,70 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useCoupons, useDeleteCoupon } from "@/hooks/use-coupons";
 import { CouponCard } from "@/components/CouponCard";
 import { AddCouponModal } from "@/components/AddCouponModal";
 import { EditCouponModal } from "@/components/EditCouponModal";
-import { Plus, Search, Tag, Loader2, Filter } from "lucide-react";
+import { FilterDropdown, type FilterState } from "@/components/FilterDropdown";
+import { Plus, Search, Tag, Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
+import { Button } from "@/components/ui/button";
 
 export default function Home() {
   const [search, setSearch] = useState("");
-  const [showArchived, setShowArchived] = useState(false);
+  const [activeFilters, setActiveFilters] = useState<FilterState>({
+    stores: [],
+    expiryRange: "all",
+  });
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingCouponId, setEditingCouponId] = useState<number | null>(null);
 
   const { data: coupons, isLoading, isError } = useCoupons({ 
     search: search || undefined,
-    // For this MVP, let's just fetch all and filter client side if needed, 
-    // or pass archived=false by default if API supports strict filtering.
-    // Based on hooks, it supports filters.
-    archived: showArchived
   });
+
+  const availableStores = useMemo(() => {
+    if (!coupons) return [];
+    const stores = new Set<string>();
+    coupons.forEach(c => {
+      if (c.store) stores.add(c.store);
+    });
+    return Array.from(stores).sort();
+  }, [coupons]);
+
+  const filteredCoupons = useMemo(() => {
+    if (!coupons) return [];
+    
+    return coupons.filter(coupon => {
+      // Store filter
+      if (activeFilters.stores.length > 0) {
+        if (!coupon.store || !activeFilters.stores.includes(coupon.store)) {
+          return false;
+        }
+      }
+
+      // Expiry filter
+      if (activeFilters.expiryRange !== "all") {
+        if (!coupon.expiryDate) return false;
+        
+        const expiry = new Date(coupon.expiryDate);
+        const now = new Date();
+        const diffDays = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+        
+        if (activeFilters.expiryRange === "7days") {
+          if (diffDays < 0 || diffDays > 7) return false;
+        } else if (activeFilters.expiryRange === "month") {
+          const nextMonth = new Date();
+          nextMonth.setMonth(now.getMonth() + 1);
+          if (expiry < now || expiry > nextMonth) return false;
+        } else if (activeFilters.expiryRange === "3months") {
+          const in3Months = new Date();
+          in3Months.setMonth(now.getMonth() + 3);
+          if (expiry < now || expiry > in3Months) return false;
+        }
+      }
+
+      return true;
+    });
+  }, [coupons, activeFilters]);
 
   const deleteCoupon = useDeleteCoupon();
 
@@ -60,14 +106,10 @@ export default function Home() {
                 className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary/50 border-none focus:ring-2 focus:ring-primary/20 transition-all text-sm"
               />
             </div>
-            {/* Filter Toggle could be expanded later */}
-            <button 
-              onClick={() => setShowArchived(!showArchived)}
-              className={`p-2.5 rounded-xl transition-colors ${showArchived ? 'bg-primary/10 text-primary' : 'bg-secondary/50 text-muted-foreground'}`}
-              aria-label="Filter archived"
-            >
-              <Filter className="w-5 h-5" />
-            </button>
+            <FilterDropdown 
+              onFilterChange={setActiveFilters}
+              availableStores={availableStores}
+            />
           </div>
         </div>
       </header>
@@ -83,25 +125,37 @@ export default function Home() {
           <div className="text-center py-20">
             <p className="text-destructive">Failed to load coupons. Please try refreshing.</p>
           </div>
-        ) : coupons?.length === 0 ? (
+        ) : filteredCoupons?.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <div className="w-20 h-20 bg-secondary rounded-full flex items-center justify-center mb-6">
               <Tag className="w-10 h-10 text-muted-foreground" />
             </div>
-            <h3 className="text-xl font-bold text-foreground mb-2">No coupons yet</h3>
+            <h3 className="text-xl font-bold text-foreground mb-2">No coupons found</h3>
             <p className="text-muted-foreground max-w-xs mx-auto mb-8">
-              Add your first coupon manually or use our AI to extract details automatically.
+              Try adjusting your search or filters to find what you're looking for.
             </p>
-            <button
-              onClick={() => setIsAddModalOpen(true)}
-              className="px-6 py-3 rounded-xl font-bold bg-primary text-primary-foreground shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 transition-all"
-            >
-              Add First Coupon
-            </button>
+            {(search || activeFilters.stores.length > 0 || activeFilters.expiryRange !== "all") ? (
+              <Button 
+                variant="outline" 
+                onClick={() => {
+                  setSearch("");
+                  setActiveFilters({ stores: [], expiryRange: "all" });
+                }}
+              >
+                Clear all filters
+              </Button>
+            ) : (
+              <button
+                onClick={() => setIsAddModalOpen(true)}
+                className="px-6 py-3 rounded-xl font-bold bg-primary text-primary-foreground shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 transition-all"
+              >
+                Add First Coupon
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
-            {coupons?.map((coupon, index) => (
+            {filteredCoupons?.map((coupon, index) => (
               <CouponCard
                 key={coupon.id}
                 coupon={coupon}
