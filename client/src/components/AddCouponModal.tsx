@@ -262,6 +262,7 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
                 </div>
 
                 <button
+                  type="button"
                   onClick={handleParse}
                   disabled={(!parseText.trim() && !selectedImage) || parsing}
                   className="w-full py-3 rounded-xl font-bold bg-primary text-primary-foreground shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
@@ -284,7 +285,15 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
                 id="coupon-form" 
                 onSubmit={(e) => {
                   console.log("Form submit event triggered");
-                  form.handleSubmit(onSubmit)(e);
+                  form.handleSubmit(
+                    (data) => {
+                      console.log("Form valid, calling onSubmit", data);
+                      onSubmit(data);
+                    },
+                    (errors) => {
+                      console.log("Form invalid, errors:", errors);
+                    }
+                  )(e);
                 }} 
                 className="space-y-4"
               >
@@ -294,9 +303,10 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
                     {...form.register("title")}
                     className="w-full px-4 py-2.5 rounded-xl bg-secondary/30 border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
                     placeholder="e.g. 20% off Summer Sale"
+                    data-testid="input-coupon-title"
                   />
                   {form.formState.errors.title && (
-                    <p className="text-xs text-destructive ml-1">{form.formState.errors.title.message}</p>
+                    <p className="text-xs text-destructive ml-1" data-testid="error-title">{form.formState.errors.title.message}</p>
                   )}
                 </div>
 
@@ -307,6 +317,7 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
                       {...form.register("store")}
                       className="w-full px-4 py-2.5 rounded-xl bg-secondary/30 border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
                       placeholder="e.g. Nike"
+                      data-testid="input-coupon-store"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -315,6 +326,7 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
                       {...form.register("discountAmount")}
                       className="w-full px-4 py-2.5 rounded-xl bg-secondary/30 border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
                       placeholder="e.g. 20% or $10"
+                      data-testid="input-coupon-discount"
                     />
                   </div>
                 </div>
@@ -329,6 +341,7 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
                       {...form.register("code")}
                       className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-secondary/30 border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-mono"
                       placeholder="PROMO2024"
+                      data-testid="input-coupon-code"
                     />
                   </div>
                 </div>
@@ -340,6 +353,7 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
                     rows={3}
                     className="w-full px-4 py-2.5 rounded-xl bg-secondary/30 border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all resize-none"
                     placeholder="Any usage restrictions or details..."
+                    data-testid="input-coupon-description"
                   />
                 </div>
                 
@@ -349,6 +363,7 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
                     type="date"
                     {...form.register("expiryDate")}
                     className="w-full px-4 py-2.5 rounded-xl bg-secondary/30 border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+                    data-testid="input-coupon-expiry"
                   />
                 </div>
               </form>
@@ -362,6 +377,7 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
                 type="submit"
                 disabled={createCoupon.isPending}
                 className="w-full py-3 rounded-xl font-bold bg-primary text-primary-foreground shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 active:scale-[0.98] disabled:opacity-50 transition-all"
+                data-testid="button-save-coupon"
               >
                 {createCoupon.isPending ? (
                   <span className="flex items-center justify-center gap-2">
