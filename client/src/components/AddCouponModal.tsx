@@ -361,7 +361,9 @@ export function AddCouponModal({ isOpen, onClose }: AddCouponModalProps) {
                   <label className="text-sm font-semibold ml-1">Expiry Date</label>
                   <input
                     type="date"
-                    {...form.register("expiryDate")}
+                    {...form.register("expiryDate", {
+                      setValueAs: (v) => v === "" ? undefined : v
+                    })}
                     className="w-full px-4 py-2.5 rounded-xl bg-secondary/30 border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
                     data-testid="input-coupon-expiry"
                   />
